@@ -98,16 +98,29 @@ class TranslationPipeline(
         val t0 = SystemClock.elapsedRealtime()
         try {
             val english = translator?.translate(item.text)?.await() ?: item.text
+            val translationFinishedAtMs = SystemClock.elapsedRealtime()
+
             val caption = Caption(
                 id = nextId++,
                 source = item.text,
                 english = english,
                 language = sourceLang,
                 asrFinalAtMs = item.asrFinalAtMs,
-                translateMs = SystemClock.elapsedRealtime() - t0,
+                translateMs = translationFinishedAtMs - t0,
             )
+
             Log.d(TAG, "[$sourceLang] ${caption.source}  ->  [$targetLang] ${caption.english}")
+
             Metrics.caption(caption)
+
+            // Benchmark the queue delay and translation processing time.
+            Metrics.captionLatency(
+                captionId = caption.id,
+                asrFinalAtMs = item.asrFinalAtMs,
+                translationStartedAtMs = t0,
+                translationFinishedAtMs = translationFinishedAtMs,
+            )
+
             wavCaptions?.add(caption)
             _captions.emit(caption)
         } catch (e: CancellationException) {
@@ -157,8 +170,13 @@ class TranslationPipeline(
     suspend fun runWav(label: String, wav: InputStream): List<Caption> {
         val done = CompletableDeferred<Unit>()
         val collected = mutableListOf<Caption>()
+
         wavDone = done
         wavCaptions = collected
+
+        // Start timing immediately before audio processing.
+        val pipelineStartedAtMs = SystemClock.elapsedRealtime()
+
         try {
             stt.startFromWav(wav, label)
             done.await()
@@ -166,11 +184,23 @@ class TranslationPipeline(
             wavDone = null
             wavCaptions = null
         }
+
+        // All final transcriptions have passed through translation.
+        val pipelineMs =
+            SystemClock.elapsedRealtime() - pipelineStartedAtMs
+
+        Metrics.wavPipelineDone(
+            file = label,
+            pipelineMs = pipelineMs,
+            captionCount = collected.size,
+        )
+
         Metrics.result(
             label,
             collected.joinToString(" ") { it.source },
             collected.joinToString(" ") { it.english },
         )
+
         return collected
     }
 

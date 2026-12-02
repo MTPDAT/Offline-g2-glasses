@@ -28,9 +28,17 @@ import sys
 import unicodedata
 from collections import defaultdict
 from pathlib import Path
+from latency_metrics import write_latency_reports
 
 REPO = Path(__file__).resolve().parents[1]
-EVENTS = ("STARTUP", "CAPTION", "WAV_DONE", "RESULT")
+EVENTS = (
+    "STARTUP",
+    "CAPTION",
+    "WAV_DONE",
+    "RESULT",
+    "CAPTION_LATENCY",
+    "WAV_PIPELINE_DONE",
+)
 
 
 MODEL_NAMES = {"vosk": "vosk-small-pt-0.3+mlkit", "parakeet": "parakeet-tdt-0.6b-v3-int8+mlkit"}
@@ -138,6 +146,7 @@ def main():
 
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
+    write_latency_reports(by_engine, out)
     if rows:
         with (out / "android_by_file.csv").open("w", newline="", encoding="utf-8-sig") as f:
             writer = csv.DictWriter(f, fieldnames=list(rows[0]))

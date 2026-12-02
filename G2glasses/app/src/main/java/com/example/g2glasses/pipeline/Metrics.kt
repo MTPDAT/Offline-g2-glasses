@@ -14,6 +14,30 @@ object Metrics {
 
     fun caption(c: Caption) = Log.i(TAG, MetricsFormat.caption(c))
 
+    fun captionLatency(
+        captionId: Int,
+        asrFinalAtMs: Long,
+        translationStartedAtMs: Long,
+        translationFinishedAtMs: Long,
+    ) = Log.i(
+        TAG,
+        MetricsFormat.captionLatency(
+            captionId,
+            asrFinalAtMs,
+            translationStartedAtMs,
+            translationFinishedAtMs,
+        ),
+    )
+
+    fun wavPipelineDone(
+        file: String,
+        pipelineMs: Long,
+        captionCount: Int,
+    ) = Log.i(
+        TAG,
+        MetricsFormat.wavPipelineDone(file, pipelineMs, captionCount),
+    )
+
     fun wavDone(end: StreamEnd) = Log.i(TAG, MetricsFormat.wavDone(end))
 
     fun result(file: String, source: String, english: String) =
@@ -31,6 +55,32 @@ object MetricsFormat {
 
     fun caption(c: Caption) = listOf(
         "CAPTION", c.id, c.translateMs, c.source.length, c.english.length, clean(c.source), clean(c.english),
+    ).joinToString("\t")
+
+    /** Queue delay, translation duration, and total ASR-final-to-translation latency. */
+    fun captionLatency(
+        captionId: Int,
+        asrFinalAtMs: Long,
+        translationStartedAtMs: Long,
+        translationFinishedAtMs: Long,
+    ) = listOf(
+        "CAPTION_LATENCY",
+        captionId,
+        translationStartedAtMs - asrFinalAtMs,
+        translationFinishedAtMs - translationStartedAtMs,
+        translationFinishedAtMs - asrFinalAtMs,
+    ).joinToString("\t")
+
+    /** Total elapsed time for a WAV to finish recognition and translation. */
+    fun wavPipelineDone(
+        file: String,
+        pipelineMs: Long,
+        captionCount: Int,
+    ) = listOf(
+        "WAV_PIPELINE_DONE",
+        clean(file),
+        pipelineMs,
+        captionCount,
     ).joinToString("\t")
 
     fun wavDone(end: StreamEnd) = listOf(

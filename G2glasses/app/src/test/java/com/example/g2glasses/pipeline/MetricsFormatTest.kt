@@ -37,4 +37,33 @@ class MetricsFormatTest {
         )
         assertEquals("RESULT\tpt_01.wav\tbom dia\tgood morning", MetricsFormat.result("pt_01.wav", "bom dia", "good morning"))
     }
+
+    @Test
+    fun captionLatency_calculatesStageDurations() {
+        val line = MetricsFormat.captionLatency(
+            captionId = 1,
+            asrFinalAtMs = 1000L,
+            translationStartedAtMs = 1010L,
+            translationFinishedAtMs = 1040L,
+        )
+
+        assertEquals(
+            "CAPTION_LATENCY\t1\t10\t30\t40",
+            line,
+        )
+    }
+
+    @Test
+    fun wavPipelineDone_includesDurationAndCaptionCount() {
+        val line = MetricsFormat.wavPipelineDone(
+            file = "tts_01.wav",
+            pipelineMs = 425L,
+            captionCount = 1,
+        )
+
+        assertEquals(
+            "WAV_PIPELINE_DONE\ttts_01.wav\t425\t1",
+            line,
+        )
+    }
 }
