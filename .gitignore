@@ -27,3 +27,15 @@ metrics*.txt
 
 # sherpa-onnx AAR (scripts/fetch_models.*)
 app/libs/*.aar
+
+# Android benchmark outputs
+/results/
+/*_results.zip
+/live_latency_source.zip
+
+# Python generated files
+__pycache__/
+*.py[cod]
+
+# Local Python environments
+.venv/
