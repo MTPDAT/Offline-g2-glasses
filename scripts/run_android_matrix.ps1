@@ -54,6 +54,7 @@ try {
     $required = @(
         'scripts/score_metrics.py', 'scripts/latency_metrics.py',
         'scripts/split_benchmark_logs.py', 'scripts/aggregate_benchmarks.py',
+        'scripts/plot_android_results.py',
         'scripts/tests/test_latency_metrics.py', 'scripts/tests/test_split_benchmark_logs.py',
         'scripts/tests/test_aggregate_benchmarks.py', 'test_audio/references.csv',
         'G2glasses/gradlew.bat', 'G2glasses/app/libs/sherpa-onnx-1.13.8.aar',
@@ -83,6 +84,7 @@ try {
     $branch = Read-Checked -Program $git -Arguments @('branch','--show-current')
     $gitStatus = Read-Checked -Program $git -Arguments @('status','--short')
     $sacrebleuVersion = Read-Checked -Program $python -Arguments @('-c','import sacrebleu; print(sacrebleu.__version__)')
+    $matplotlibVersion = Read-Checked -Program $python -Arguments @('-c','import matplotlib; print(matplotlib.__version__)')
 
     New-Item -ItemType Directory -Path $out | Out-Null
     $created = $true
@@ -142,6 +144,7 @@ try {
         adb_version = (Read-Checked -Program $adb -Arguments @('version'))
         python_version = (Read-Checked -Program $python -Arguments @('--version'))
         sacrebleu_version = $sacrebleuVersion
+        matplotlib_version = $matplotlibVersion
         engine_order = @('vosk','parakeet')
         warmups_per_engine = $WarmupRuns
         repetitions_per_engine = $Repetitions
@@ -207,6 +210,12 @@ try {
     }
     $clipRows = @(Import-Csv -LiteralPath (Join-Path $aggregateDir 'clip_trials.csv'))
     if ($clipRows.Count -ne (2 * 12 * $Repetitions)) { throw 'Unexpected measured trial count in aggregate.' }
+    Write-Host "`n=== Generate benchmark graphs ==="
+    $graphDir = Join-Path $out 'graphs'
+    Invoke-Checked -Program $python -Arguments @('scripts/plot_android_results.py',$aggregateDir,'--out',$graphDir)
+    $graphs = @(Get-ChildItem -LiteralPath $graphDir -Filter '*.png' -File)
+    if ($graphs.Count -ne 10) { throw "Expected 10 benchmark graphs, found $($graphs.Count)" }
+    Write-Host "Graphs: $graphDir"
     Set-Content -LiteralPath $statusPath -Value 'COMPLETE' -Encoding UTF8
     Write-Host "`nBENCHMARK MATRIX COMPLETE: $($clipRows.Count) measured clip trials"
     Write-Host "Reports: $aggregateDir"
